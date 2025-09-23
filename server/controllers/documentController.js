@@ -424,6 +424,18 @@ async function processDocumentAsync(documentId) {
         document.processingStatus = 'processing';
         await document.save();
 
+        // Broadcast processing started
+        if (global.broadcastToClients) {
+            global.broadcastToClients({
+                type: 'document_status_update',
+                data: {
+                    documentId: documentId.toString(),
+                    status: 'processing',
+                    message: 'Document processing started'
+                }
+            });
+        }
+
         const startTime = Date.now();
 
         // Create processing log
@@ -496,6 +508,21 @@ async function processDocumentAsync(documentId) {
             console.log(`📊 Quality Score: ${document.qualityScore}%`);
             
             await processingLog.save();
+            await document.save();
+
+            // Broadcast completion with summary and quality score
+            if (global.broadcastToClients) {
+                global.broadcastToClients({
+                    type: 'document_status_update',
+                    data: {
+                        documentId: documentId.toString(),
+                        status: 'completed',
+                        summary: document.summary,
+                        qualityScore: document.qualityScore,
+                        message: `Processing completed with ${document.qualityScore.toFixed(1)}% quality score`
+                    }
+                });
+            }
 
         } else {
             // Handle processing failure
@@ -509,6 +536,20 @@ async function processDocumentAsync(documentId) {
                 code: 'AI_PROCESSING_FAILED'
             };
             await processingLog.save();
+            await document.save();
+
+            // Broadcast failure
+            if (global.broadcastToClients) {
+                global.broadcastToClients({
+                    type: 'document_status_update',
+                    data: {
+                        documentId: documentId.toString(),
+                        status: 'failed',
+                        error: document.errorMessage,
+                        message: 'Document processing failed'
+                    }
+                });
+            }
         }
 
         // Save document with comprehensive error handling

@@ -3,7 +3,7 @@ import { toast } from 'react-hot-toast';
 
 // Create axios instance
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || 'http://localhost:8000',
+  baseURL: process.env.REACT_APP_API_URL || 'http://localhost:5000',
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
@@ -40,8 +40,8 @@ api.interceptors.response.use(
       toast.error('Access denied. You do not have permission to perform this action.');
     } else if (error.response?.status && error.response.status >= 500) {
       toast.error('Server error. Please try again later.');
-    } else if (error.response?.data && typeof error.response.data === 'object' && 'detail' in error.response.data) {
-      toast.error((error.response.data as { detail: string }).detail);
+    } else if (error.response?.data && typeof error.response.data === 'object' && 'message' in error.response.data) {
+      toast.error((error.response.data as { message: string }).message);
     } else {
       toast.error('An unexpected error occurred.');
     }
@@ -52,35 +52,229 @@ api.interceptors.response.use(
 
 export default api;
 
-// Auth service
-export const authService = {
-  login: async (credentials: { email: string; password: string }) => {
-    const response = await api.post('/auth/login', credentials);
+// Document service
+export const documentService = {
+  // Upload document
+  uploadDocument: async (file: File, description?: string, category?: string) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (description) formData.append('description', description);
+    if (category) formData.append('category', category);
+
+    const response = await api.post('/api/documents/upload', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
     return response.data;
   },
 
-  logout: async () => {
+  // Get all documents with pagination and filtering
+  getAllDocuments: async (params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    fileType?: string;
+    category?: string;
+    search?: string;
+  }) => {
+    const response = await api.get('/api/documents', { params });
+    return response.data;
+  },
+
+  // Get document by ID
+  getDocumentById: async (id: string) => {
+    const response = await api.get(`/api/documents/${id}`);
+    return response.data;
+  },
+
+  // Get document summary
+  getDocumentSummary: async (id: string) => {
+    const response = await api.get(`/api/documents/${id}/summary`);
+    return response.data;
+  },
+
+  // Get document analysis
+  getDocumentAnalysis: async (id: string) => {
+    const response = await api.get(`/api/documents/${id}/analysis`);
+    return response.data;
+  },
+
+  // Delete document
+  deleteDocument: async (id: string) => {
+    const response = await api.delete(`/api/documents/${id}`);
+    return response.data;
+  },
+
+  // Process document manually
+  processDocument: async (id: string) => {
+    const response = await api.post(`/api/documents/process/${id}`);
+    return response.data;
+  },
+
+  // Search documents by content
+  searchDocuments: async (query: string, page?: number, limit?: number) => {
+    const response = await api.get('/api/documents/search/content', {
+      params: { q: query, page, limit }
+    });
+    return response.data;
+  },
+
+  // Batch process documents
+  batchProcessDocuments: async (documentIds: string[]) => {
+    const response = await api.post('/api/documents/batch/process', {
+      documentIds
+    });
+    return response.data;
+  },
+};
+
+// Statistics service
+export const statsService = {
+  // Get processing statistics
+  getProcessingStats: async () => {
+    const response = await api.get('/api/documents/stats/processing');
+    return response.data;
+  },
+
+  // Get document type statistics
+  getDocumentTypeStats: async () => {
+    const response = await api.get('/api/documents/stats/types');
+    return response.data;
+  },
+
+  // Get performance statistics
+  getPerformanceStats: async (timeRange?: number) => {
+    const response = await api.get('/api/documents/stats/performance', {
+      params: { timeRange }
+    });
+    return response.data;
+  },
+};
+
+// Health service
+export const healthService = {
+  // Check API health
+  checkApiHealth: async () => {
+    const response = await api.get('/api/health');
+    return response.data;
+  },
+
+  // Check all services health
+  checkAllServicesHealth: async () => {
     try {
-      await api.post('/auth/logout');
+      const apiHealth = await healthService.checkApiHealth();
+      return {
+        api: apiHealth,
+        status: 'healthy'
+      };
     } catch (error) {
-      // Continue with logout even if request fails
+      return {
+        api: null,
+        status: 'unhealthy'
+      };
     }
+  },
+};
+
+// Dashboard service
+export const dashboardService = {
+  // Get dashboard data
+  getDashboardData: async () => {
+    try {
+      const [
+        processingStats,
+        typeStats,
+        performanceStats,
+        recentDocuments,
+        healthStatus
+      ] = await Promise.all([
+        statsService.getProcessingStats(),
+        statsService.getDocumentTypeStats(),
+        statsService.getPerformanceStats(24), // Last 24 hours
+        documentService.getAllDocuments({ limit: 5, page: 1 }), // Recent documents
+        healthService.checkAllServicesHealth()
+      ]);
+
+      return {
+        processingStats: processingStats.data || {},
+        typeStats: typeStats.data || {},
+        performanceStats: performanceStats.data || {},
+        recentDocuments: recentDocuments.data || {},
+        healthStatus: healthStatus || {},
+        timestamp: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error('Failed to fetch dashboard data:', error);
+      throw error;
+    }
+  },
+};
+
+// Auth service (updated for our backend)
+export const authService = {
+  login: async (credentials: { email: string; password: string }) => {
+    // For now, we'll use a simple mock auth since the backend doesn't have auth yet
+    // This can be updated when authentication is implemented
+    localStorage.setItem('access_token', 'mock-token');
+    localStorage.setItem('user', JSON.stringify({
+      id: 1,
+      email: credentials.email,
+      full_name: 'Demo User',
+      role: 'admin',
+      department: 'IT'
+    }));
+    
+    return {
+      access_token: 'mock-token',
+      user: {
+        id: 1,
+        email: credentials.email,
+        full_name: 'Demo User',
+        role: 'admin',
+        department: 'IT'
+      }
+    };
+  },
+
+  logout: async () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('user');
   },
 
   getProfile: async () => {
-    const response = await api.get('/auth/profile');
-    return response.data;
+    const user = localStorage.getItem('user');
+    if (user) {
+      return JSON.parse(user);
+    }
+    throw new Error('No user logged in');
   },
 
   updateProfile: async (data: any) => {
-    const response = await api.put('/auth/profile', data);
-    return response.data;
+    const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const updatedUser = { ...currentUser, ...data };
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    return updatedUser;
   },
 
   register: async (userData: any) => {
-    const response = await api.post('/auth/register', userData);
-    return response.data;
+    // Mock registration
+    const user = {
+      id: Date.now(),
+      ...userData,
+      created_at: new Date().toISOString()
+    };
+    return user;
+  },
+
+  // Check if user is authenticated
+  isAuthenticated: () => {
+    return !!localStorage.getItem('access_token');
+  },
+
+  // Get current user
+  getCurrentUser: () => {
+    const user = localStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
   },
 };

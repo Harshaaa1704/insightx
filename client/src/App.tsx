@@ -5,6 +5,7 @@ import { Toaster } from 'react-hot-toast';
 
 // Mock auth context for frontend-only demo
 import { AuthProvider } from './contexts/AuthContext';
+import { RealTimeProvider } from './contexts/RealTimeContext';
 import { useAuth } from './hooks/useAuth';
 
 // Pages
@@ -121,31 +122,33 @@ const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Router>
-          <div className="App">
-            <AppRoutes />
-            <Toaster 
-              position="top-right"
-              toastOptions={{
-                duration: 4000,
-                style: {
-                  background: '#363636',
-                  color: '#fff',
-                },
-                success: {
+        <RealTimeProvider>
+          <Router>
+            <div className="App">
+              <AppRoutes />
+              <Toaster 
+                position="top-right"
+                toastOptions={{
+                  duration: 4000,
                   style: {
-                    background: '#22c55e',
+                    background: '#363636',
+                    color: '#fff',
                   },
-                },
-                error: {
-                  style: {
-                    background: '#ef4444',
+                  success: {
+                    style: {
+                      background: '#22c55e',
+                    },
                   },
-                },
-              }}
-            />
-          </div>
-        </Router>
+                  error: {
+                    style: {
+                      background: '#ef4444',
+                    },
+                  },
+                }}
+              />
+            </div>
+          </Router>
+        </RealTimeProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

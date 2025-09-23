@@ -1,29 +1,189 @@
-import React from 'react';
+import React, { useState } from 'react';
+import Card from '../components/Card';
+import Button from '../components/Button';
+import Badge from '../components/Badge';
+import LoadingSpinner from '../components/LoadingSpinner';
+import useAlerts from '../hooks/useAlerts';
+import { formatDistanceToNow } from 'date-fns';
+import { toast } from 'react-hot-toast';
 
 const Alerts: React.FC = () => {
-  const alerts: any[] = [
-    // Mock data for demonstration
-  ];
+  const [priorityFilter, setPriorityFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  
+  const { alerts, isLoading, error, refreshAlerts, resolveAlert, dismissAlert } = useAlerts();
+
+  const handleResolveAlert = async (alertId: string) => {
+    try {
+      await resolveAlert(alertId);
+      toast.success('Alert resolved successfully');
+    } catch (error) {
+      toast.error('Failed to resolve alert');
+    }
+  };
+
+  const handleDismissAlert = async (alertId: string) => {
+    try {
+      await dismissAlert(alertId);
+      toast.success('Alert dismissed');
+    } catch (error) {
+      toast.error('Failed to dismiss alert');
+    }
+  };
+
+  const handleRefresh = async () => {
+    try {
+      await refreshAlerts();
+      toast.success('Alerts refreshed');
+    } catch (error) {
+      toast.error('Failed to refresh alerts');
+    }
+  };
+
+  // Filter alerts based on selected filters
+  const filteredAlerts = alerts.filter(alert => {
+    const matchesPriority = !priorityFilter || alert.priority === priorityFilter;
+    const matchesType = !typeFilter || alert.type === typeFilter;
+    const matchesStatus = !statusFilter || alert.status === statusFilter;
+    return matchesPriority && matchesType && matchesStatus;
+  });
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'critical': return 'danger';
+      case 'high': return 'warning';
+      case 'medium': return 'primary';
+      case 'low': return 'gray';
+      default: return 'gray';
+    }
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case 'deadline': return '⏰';
+      case 'compliance': return '⚖️';
+      case 'anomaly': return '⚠️';
+      case 'mention': return '💬';
+      case 'quality': return '📊';
+      default: return '🚨';
+    }
+  };
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Alerts</h1>
+          <p className="text-gray-600">Stay informed about important document insights</p>
+        </div>
+        
+        <Card>
+          <Card.Body>
+            <div className="text-center py-8">
+              <div className="text-4xl mb-4 text-red-500">⚠️</div>
+              <h3 className="font-medium text-gray-900 mb-2">Unable to Load Alerts</h3>
+              <p className="text-sm text-gray-500 mb-4">{error}</p>
+              <Button variant="primary" onClick={handleRefresh}>
+                Retry
+              </Button>
+            </div>
+          </Card.Body>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Alerts</h1>
-        <p className="text-gray-600">Stay informed about important document insights</p>
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Alerts</h1>
+          <p className="text-gray-600">Stay informed about important document insights</p>
+        </div>
+        <Button 
+          variant="secondary" 
+          size="sm" 
+          onClick={handleRefresh}
+          disabled={isLoading}
+        >
+          {isLoading ? <LoadingSpinner size="sm" /> : '🔄'} Refresh
+        </Button>
+      </div>
+
+      {/* Alert Statistics */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <Card.Body>
+            <div className="flex items-center">
+              <div className="text-2xl mr-3">🚨</div>
+              <div>
+                <p className="text-sm font-medium text-gray-600">Total Alerts</p>
+                <p className="text-2xl font-bold text-gray-900">{alerts.length}</p>
+              </div>
+            </div>
+          </Card.Body>
+        </Card>
+        
+        <Card>
+          <Card.Body>
+            <div className="flex items-center">
+              <div className="text-2xl mr-3">🔴</div>
+              <div>
+                <p className="text-sm font-medium text-gray-600">Critical</p>
+                <p className="text-2xl font-bold text-red-600">
+                  {alerts.filter(a => a.priority === 'critical').length}
+                </p>
+              </div>
+            </div>
+          </Card.Body>
+        </Card>
+        
+        <Card>
+          <Card.Body>
+            <div className="flex items-center">
+              <div className="text-2xl mr-3">🟡</div>
+              <div>
+                <p className="text-sm font-medium text-gray-600">High Priority</p>
+                <p className="text-2xl font-bold text-yellow-600">
+                  {alerts.filter(a => a.priority === 'high').length}
+                </p>
+              </div>
+            </div>
+          </Card.Body>
+        </Card>
+        
+        <Card>
+          <Card.Body>
+            <div className="flex items-center">
+              <div className="text-2xl mr-3">📊</div>
+              <div>
+                <p className="text-sm font-medium text-gray-600">Quality Issues</p>
+                <p className="text-2xl font-bold text-blue-600">
+                  {alerts.filter(a => a.type === 'quality').length}
+                </p>
+              </div>
+            </div>
+          </Card.Body>
+        </Card>
       </div>
 
       {/* Alert Filters */}
-      <div className="bg-white rounded-lg shadow-sm border">
-        <div className="px-6 py-4 border-b">
+      <Card>
+        <Card.Header>
           <h2 className="text-lg font-medium text-gray-900">Filter Alerts</h2>
-        </div>
-        <div className="p-6">
+        </Card.Header>
+        <Card.Body>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Priority
               </label>
-              <select className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+              <select 
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+              >
                 <option value="">All Priorities</option>
                 <option value="critical">Critical</option>
                 <option value="high">High</option>
@@ -36,12 +196,17 @@ const Alerts: React.FC = () => {
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Type
               </label>
-              <select className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+              <select 
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+              >
                 <option value="">All Types</option>
                 <option value="deadline">Deadline</option>
                 <option value="compliance">Compliance</option>
                 <option value="anomaly">Anomaly</option>
                 <option value="mention">Mention</option>
+                <option value="quality">Quality</option>
               </select>
             </div>
 
@@ -49,7 +214,11 @@ const Alerts: React.FC = () => {
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Status
               </label>
-              <select className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+              <select 
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+              >
                 <option value="">All Statuses</option>
                 <option value="active">Active</option>
                 <option value="resolved">Resolved</option>
@@ -58,63 +227,124 @@ const Alerts: React.FC = () => {
             </div>
 
             <div className="flex items-end">
-              <button className="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
-                Apply Filters
-              </button>
+              <Button 
+                variant="primary"
+                fullWidth
+                onClick={() => {
+                  setPriorityFilter('');
+                  setTypeFilter('');
+                  setStatusFilter('');
+                }}
+              >
+                Clear Filters
+              </Button>
             </div>
           </div>
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
 
       {/* Alerts List */}
-      <div className="bg-white rounded-lg shadow-sm border">
-        <div className="px-6 py-4 border-b">
-          <h2 className="text-lg font-medium text-gray-900">Active Alerts</h2>
-        </div>
-        <div className="p-6">
-          {alerts.length === 0 ? (
-            <div className="text-center text-gray-500 py-8">
-              <div className="text-4xl mb-4">🚨</div>
-              <p>No alerts to display</p>
-              <p className="text-sm">Upload and process documents to generate alerts</p>
+      <Card>
+        <Card.Header>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-medium text-gray-900">
+              Active Alerts ({filteredAlerts.length})
+            </h2>
+          </div>
+        </Card.Header>
+        <Card.Body>
+          {isLoading ? (
+            <div className="text-center py-8">
+              <LoadingSpinner size="lg" />
+              <p className="text-gray-500 mt-4">Loading alerts...</p>
+            </div>
+          ) : filteredAlerts.length === 0 ? (
+            <div className="text-center text-gray-500 py-12">
+              <div className="text-6xl mb-4">🚨</div>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">
+                {alerts.length === 0 ? 'No active alerts' : 'No alerts match your filters'}
+              </h3>
+              <p className="text-gray-500 mb-4">
+                {alerts.length === 0 
+                  ? 'Upload and process documents to generate alerts about important insights'
+                  : 'Try adjusting your filter settings to see more alerts'
+                }
+              </p>
+              <div className="text-sm text-gray-400">
+                <p>Alert types include:</p>
+                <ul className="list-disc list-inside mt-2 space-y-1">
+                  <li>Quality issues in documents</li>
+                  <li>Compliance-related content</li>
+                  <li>Processing anomalies</li>
+                  <li>Important deadline mentions</li>
+                </ul>
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
-              {alerts.map((alert, index) => (
-                <div key={index} className="border border-gray-200 rounded-lg p-4">
+              {filteredAlerts.map((alert) => (
+                <div key={alert.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <div className="flex items-center">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 mr-2">
-                          High Priority
-                        </span>
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                          Deadline
-                        </span>
+                      <div className="flex items-center space-x-2 mb-2">
+                        <span className="text-xl">{getTypeIcon(alert.type)}</span>
+                        <Badge variant={getPriorityColor(alert.priority)}>
+                          {alert.priority.charAt(0).toUpperCase() + alert.priority.slice(1)} Priority
+                        </Badge>
+                        <Badge variant="gray">
+                          {alert.type.charAt(0).toUpperCase() + alert.type.slice(1)}
+                        </Badge>
                       </div>
-                      <h3 className="font-medium text-gray-900 mt-2">Alert Title</h3>
-                      <p className="text-sm text-gray-600 mt-1">Alert description goes here...</p>
-                      <div className="flex items-center mt-2 text-xs text-gray-500">
-                        <span>📄 Document Name</span>
-                        <span className="mx-2">•</span>
-                        <span>📅 Due Date</span>
+                      
+                      <h3 className="font-medium text-gray-900 mb-1">{alert.title}</h3>
+                      <p className="text-sm text-gray-600 mb-3">{alert.description}</p>
+                      
+                      <div className="flex items-center space-x-4 text-xs text-gray-500">
+                        {alert.documentName && (
+                          <>
+                            <span className="flex items-center">
+                              📄 {alert.documentName}
+                            </span>
+                            <span>•</span>
+                          </>
+                        )}
+                        <span className="flex items-center">
+                          📅 {formatDistanceToNow(new Date(alert.createdAt), { addSuffix: true })}
+                        </span>
+                        {alert.dueDate && (
+                          <>
+                            <span>•</span>
+                            <span className="flex items-center">
+                              ⏰ Due {formatDistanceToNow(new Date(alert.dueDate), { addSuffix: true })}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
+                    
                     <div className="flex space-x-2 ml-4">
-                      <button className="px-3 py-1 text-xs bg-green-100 text-green-800 rounded hover:bg-green-200">
+                      <Button 
+                        variant="success" 
+                        size="sm"
+                        onClick={() => handleResolveAlert(alert.id)}
+                      >
                         Resolve
-                      </button>
-                      <button className="px-3 py-1 text-xs bg-gray-100 text-gray-800 rounded hover:bg-gray-200">
+                      </Button>
+                      <Button 
+                        variant="secondary" 
+                        size="sm"
+                        onClick={() => handleDismissAlert(alert.id)}
+                      >
                         Dismiss
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
-      </div>
+        </Card.Body>
+      </Card>
     </div>
   );
 };

@@ -1,0 +1,18 @@
+# Test Document for InsightX
+
+This is a comprehensive test document to verify the AI-powered document processing capabilities.
+
+## Business Information
+- Company: Kochi Metro Railway Corporation
+- Department: Technology and Innovation
+- Document Type: Test Report
+- Priority: High
+
+## Key Points
+1. Document processing system integration
+2. AI-powered text extraction and analysis
+3. Quality scoring and business intelligence
+4. Real-time processing capabilities
+
+## Conclusion
+This document tests the complete workflow from upload to AI processing and quality assessment.

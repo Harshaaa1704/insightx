@@ -11,7 +11,7 @@ const path = require('path');
 
 // Test configuration
 const config = {
-  nodeServer: 'http://localhost:3000',
+  nodeServer: 'http://localhost:5000',
   aiService: 'http://localhost:5000',
   testTimeout: 30000,
   retryAttempts: 3,

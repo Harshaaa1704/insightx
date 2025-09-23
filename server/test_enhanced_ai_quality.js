@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 // Test configuration
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = 'http://localhost:5000';
 const AI_SERVICE_URL = 'http://localhost:5000';
 
 // Create comprehensive test documents with business content

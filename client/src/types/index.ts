@@ -28,20 +28,79 @@ export interface AuthResponse {
   user: User;
 }
 
+// Updated Document interface to match backend
 export interface Document {
-  id: number;
+  _id: string;
+  id: string;
   filename: string;
-  file_type: string;
-  file_size: number;
-  processing_status: 'pending' | 'processing' | 'completed' | 'failed';
-  document_type?: string;
-  department?: string;
-  language_detected?: string;
-  ocr_confidence?: number;
-  extracted_text?: string;
-  created_at: string;
-  processed_at?: string;
-  uploaded_by?: string;
+  originalName: string;
+  fileType: string;
+  fileSize: number;
+  processingStatus: 'pending' | 'processing' | 'completed' | 'failed';
+  documentCategory?: string;
+  extractedText?: string;
+  summary?: string;
+  processingTime: number;
+  qualityScore: number;
+  uploadedBy?: string;
+  errorMessage?: string;
+  entities?: Array<{
+    text: string;
+    label: string;
+    confidence: number;
+  }>;
+  sentiment?: {
+    label: string;
+    score: number;
+  };
+  keyMetrics?: {
+    numbersFound: number;
+    percentagesFound: number;
+    currencyAmounts: number;
+    sampleNumbers: string[];
+    samplePercentages: string[];
+    sampleCurrencies: string[];
+  };
+  metadata?: {
+    aiModelUsed?: string;
+    summary_quality?: {
+      quality_score: number;
+      business_content_coverage: number;
+      length_appropriateness: number;
+      information_density: number;
+      critical_elements_included: number;
+      readability_score: number;
+      details: {
+        business_elements_found: number;
+        business_elements_summarized: number;
+        summary_compression_ratio: number;
+        key_terms_preserved: number;
+        sentence_structure_quality: number;
+      };
+    };
+    content_analysis?: {
+      entities: Array<{
+        text: string;
+        label: string;
+        confidence: number;
+      }>;
+      sentiment: {
+        label: string;
+        score: number;
+      };
+      document_category: string;
+      key_metrics: any;
+    };
+    file_size: number;
+    text_length: number;
+    summary_length: number;
+    processing_time_seconds: number;
+    processing_successful: boolean;
+  };
+  createdAt: string;
+  updatedAt: string;
+  fileUrl?: string;
+  processingDuration?: string;
 }
 
 export interface DocumentSummary {
@@ -113,6 +172,48 @@ export interface SearchResponse {
   processing_time?: number;
 }
 
+// Updated Dashboard interfaces to match backend stats
+export interface ProcessingStats {
+  total_documents: number;
+  pending_documents: number;
+  processing_documents: number;
+  completed_documents: number;
+  failed_documents: number;
+  average_processing_time: number;
+  success_rate: number;
+  documents_today: number;
+  documents_this_week: number;
+  documents_this_month: number;
+}
+
+export interface DocumentTypeStats {
+  type_distribution: Array<{
+    fileType: string;
+    count: number;
+    percentage: number;
+  }>;
+  category_distribution: Array<{
+    category: string;
+    count: number;
+    percentage: number;
+  }>;
+}
+
+export interface PerformanceStats {
+  average_processing_time: number;
+  average_quality_score: number;
+  processing_success_rate: number;
+  documents_processed_last_24h: number;
+  peak_processing_hours: Array<{
+    hour: number;
+    count: number;
+  }>;
+  quality_score_distribution: Array<{
+    range: string;
+    count: number;
+  }>;
+}
+
 export interface DashboardData {
   user_info: {
     name: string;
@@ -122,7 +223,8 @@ export interface DashboardData {
   document_stats: {
     total: number;
     pending: number;
-    processed: number;
+    processing: number;
+    completed: number;
     failed: number;
     recent: number;
   };
@@ -132,12 +234,13 @@ export interface DashboardData {
     upcoming_deadlines: number;
   };
   recent_documents: Array<{
-    id: number;
+    id: string;
     filename: string;
-    type: string;
-    status: string;
-    created_at: string;
-    uploaded_by?: string;
+    fileType: string;
+    processingStatus: string;
+    createdAt: string;
+    uploadedBy?: string;
+    qualityScore?: number;
   }>;
   recent_alerts: Array<{
     id: number;
@@ -156,24 +259,52 @@ export interface DashboardData {
     summaries_available: number;
     role: string;
   };
+  health_status: {
+    api: any;
+    status: string;
+  };
 }
 
 export interface ApiResponse<T> {
+  success: boolean;
   data?: T;
   error?: string;
   message?: string;
 }
 
 export interface PaginatedResponse<T> {
-  items: T[];
-  total: number;
-  skip: number;
-  limit: number;
+  success: boolean;
+  data: {
+    documents: T[];
+    pagination: {
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    };
+  };
 }
 
 export interface FileUploadResponse {
-  id: number;
-  filename: string;
-  status: string;
+  success: boolean;
   message: string;
+  data: {
+    id: string;
+    filename: string;
+    status: string;
+    fileSize: number;
+    fileType: string;
+    uploadedAt: string;
+  };
+}
+
+export interface HealthStatus {
+  status: string;
+  timestamp: string;
+  services: {
+    database: string;
+    ai_service: string;
+    file_storage: string;
+  };
+  version: string;
 }

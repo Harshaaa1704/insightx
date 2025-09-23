@@ -5,6 +5,8 @@ const morgan = require('morgan');
 const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
+const http = require('http');
+const WebSocket = require('ws');
 require('dotenv').config();
 
 // Import routes
@@ -20,6 +22,44 @@ const notFound = require('./middleware/notFound');
 const connectDB = require('./config/database');
 
 const app = express();
+const server = http.createServer(app);
+
+// WebSocket Server setup
+const wss = new WebSocket.Server({ server });
+
+// Store WebSocket connections
+const wsConnections = new Set();
+
+wss.on('connection', (ws) => {
+    console.log('New WebSocket connection established');
+    wsConnections.add(ws);
+
+    ws.on('close', () => {
+        console.log('WebSocket connection closed');
+        wsConnections.delete(ws);
+    });
+
+    ws.on('error', (error) => {
+        console.error('WebSocket error:', error);
+        wsConnections.delete(ws);
+    });
+
+    // Send initial connection confirmation
+    ws.send(JSON.stringify({
+        type: 'connection_established',
+        data: { message: 'Connected to InsightX real-time updates' }
+    }));
+});
+
+// Global WebSocket broadcast function
+global.broadcastToClients = (message) => {
+    const messageStr = JSON.stringify(message);
+    wsConnections.forEach(ws => {
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.send(messageStr);
+        }
+    });
+};
 
 // Connect to MongoDB
 connectDB();
@@ -49,7 +89,7 @@ app.use('/api/', limiter);
 
 // CORS configuration
 const corsOptions = {
-    origin: process.env.CORS_ORIGIN || 'http://localhost:3001',
+    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:3000', 'http://localhost:3001'],
     credentials: true,
     optionsSuccessStatus: 200,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -103,14 +143,15 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || 'localhost';
 
-const server = app.listen(PORT, HOST, () => {
+server.listen(PORT, HOST, () => {
     console.log('🚄 Kochi Metro Railway Station AI Backend');
-    console.log('=' * 50);
+    console.log('=' + '='.repeat(49));
     console.log(`🚀 Server running on http://${HOST}:${PORT}`);
     console.log(`📊 Environment: ${process.env.NODE_ENV}`);
+    console.log(`🌐 WebSocket server ready for real-time updates`);
     console.log(`🤖 AI Service URL: ${process.env.AI_SERVICE_URL}`);
     console.log(`📁 Upload path: ${process.env.UPLOAD_PATH}`);
-    console.log('=' * 50);
+    console.log('=' + '='.repeat(49));
 });
 
 // Graceful shutdown
