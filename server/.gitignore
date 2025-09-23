@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+
+# Python specific files
+__pycache__/
+*.pyc
+
+# Log files and other generated outputs
+*.log
+*_report.txt
+
+# Operating system and IDE specific files
+.DS_Store
+.vscode/

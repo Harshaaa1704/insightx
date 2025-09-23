@@ -1,0 +1,131 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const compression = require('compression');
+const rateLimit = require('express-rate-limit');
+const path = require('path');
+require('dotenv').config();
+
+// Import routes
+const documentRoutes = require('./routes/documentRoutes');
+const healthRoutes = require('./routes/healthRoutes');
+const modelRoutes = require('./routes/modelRoutes');
+
+// Import middleware
+const { errorHandler } = require('./middleware/errorHandler');
+const notFound = require('./middleware/notFound');
+
+// Import database connection
+const connectDB = require('./config/database');
+
+const app = express();
+
+// Connect to MongoDB
+connectDB();
+
+// Security middleware
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            scriptSrc: ["'self'"],
+            imgSrc: ["'self'", "data:", "https:"],
+        },
+    },
+}));
+
+// Rate limiting
+const limiter = rateLimit({
+    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
+    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100, // limit each IP to 100 requests per windowMs
+    message: {
+        error: 'Too many requests from this IP, please try again later.',
+        retryAfter: Math.ceil((parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000) / 1000)
+    }
+});
+app.use('/api/', limiter);
+
+// CORS configuration
+const corsOptions = {
+    origin: process.env.CORS_ORIGIN || 'http://localhost:3001',
+    credentials: true,
+    optionsSuccessStatus: 200,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+};
+app.use(cors(corsOptions));
+
+// Compression middleware
+app.use(compression());
+
+// Logging middleware
+if (process.env.NODE_ENV === 'development') {
+    app.use(morgan('dev'));
+} else {
+    app.use(morgan('combined'));
+}
+
+// Body parsing middleware
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Static files
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Health check endpoint (before rate limiting)
+app.get('/', (req, res) => {
+    res.json({
+        message: 'Kochi Metro Railway Station AI Document Processing API',
+        version: '1.0.0',
+        status: 'running',
+        timestamp: new Date().toISOString(),
+        environment: process.env.NODE_ENV,
+        endpoints: {
+            health: '/api/health',
+            documents: '/api/documents',
+            models: '/api/models'
+        }
+    });
+});
+
+// API Routes
+app.use('/api/health', healthRoutes);
+app.use('/api/documents', documentRoutes);
+app.use('/api/models', modelRoutes);
+
+// Error handling middleware
+app.use(notFound);
+app.use(errorHandler);
+
+// Start server
+const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || 'localhost';
+
+const server = app.listen(PORT, HOST, () => {
+    console.log('🚄 Kochi Metro Railway Station AI Backend');
+    console.log('=' * 50);
+    console.log(`🚀 Server running on http://${HOST}:${PORT}`);
+    console.log(`📊 Environment: ${process.env.NODE_ENV}`);
+    console.log(`🤖 AI Service URL: ${process.env.AI_SERVICE_URL}`);
+    console.log(`📁 Upload path: ${process.env.UPLOAD_PATH}`);
+    console.log('=' * 50);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+    console.log('SIGTERM received. Shutting down gracefully...');
+    server.close(() => {
+        console.log('Process terminated');
+    });
+});
+
+process.on('SIGINT', () => {
+    console.log('SIGINT received. Shutting down gracefully...');
+    server.close(() => {
+        console.log('Process terminated');
+    });
+});
+
+module.exports = app;

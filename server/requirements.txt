@@ -1,0 +1,43 @@
+# Core Flask dependencies
+Flask==2.3.3
+Flask-RESTful==0.3.10
+Flask-CORS==4.0.0
+Werkzeug==2.3.7
+
+# Data validation and serialization
+marshmallow==3.20.1
+
+# Document processing libraries
+PyPDF2==3.0.1
+python-docx==0.8.11
+Pillow==10.0.1
+pytesseract==0.3.10
+opencv-python==4.8.1.78
+reportlab==4.0.4
+
+# AI/ML libraries
+torch==2.0.1
+transformers==4.33.2
+tokenizers==0.13.3
+accelerate==0.23.0
+sentencepiece==0.1.99
+sacremoses==0.0.53
+
+# Enhanced NLP libraries
+spacy==3.6.1
+nltk==3.8.1
+textstat==0.7.3
+
+# Utility libraries
+numpy==1.24.3
+requests==2.31.0
+python-dateutil==2.8.2
+
+# Development and testing
+pytest==7.4.2
+pytest-flask==1.2.0
+python-dotenv==1.0.0
+
+# Optional: GPU support (uncomment if using CUDA)
+# torch-audio==2.0.1
+# torchaudio==2.0.1
