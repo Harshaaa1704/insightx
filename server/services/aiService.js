@@ -3,7 +3,7 @@ const fs = require('fs');
 
 class AIService {
     constructor() {
-        this.baseURL = process.env.AI_SERVICE_URL || 'http://localhost:5000';
+        this.baseURL = process.env.AI_SERVICE_URL || 'http://localhost:5001';
         this.timeout = parseInt(process.env.AI_SERVICE_TIMEOUT) || 120000; // 2 minutes
         
         this.client = axios.create({

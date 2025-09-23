@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { dashboardService, statsService, documentService } from '../services/api';
 import { DashboardData, ProcessingStats, DocumentTypeStats, PerformanceStats } from '../types';
+import { useRealTime } from '../contexts/RealTimeContext';
 import { toast } from 'react-hot-toast';
 
 export const useDashboard = () => {
@@ -8,7 +9,7 @@ export const useDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
@@ -51,11 +52,11 @@ export const useDashboard = () => {
           department: 'IT'
         },
         document_stats: {
-          total: processingStats.total_documents || 0,
-          pending: processingStats.pending_documents || 0,
-          processing: processingStats.processing_documents || 0,
-          completed: processingStats.completed_documents || 0,
-          failed: processingStats.failed_documents || 0,
+          total: processingStats.totalDocuments || 0,
+          pending: processingStats.statusBreakdown?.pending?.count || 0,
+          processing: processingStats.statusBreakdown?.processing?.count || 0,
+          completed: processingStats.statusBreakdown?.completed?.count || 0,
+          failed: processingStats.statusBreakdown?.failed?.count || 0,
           recent: recentDocuments.length || 0
         },
         alert_stats: {
@@ -78,7 +79,7 @@ export const useDashboard = () => {
           daily_uploads: [] // Will be calculated from performance stats
         },
         role_specific: {
-          summaries_available: processingStats.completed_documents || 0,
+          summaries_available: processingStats.statusBreakdown?.completed?.count || 0,
           role: 'admin'
         },
         health_status: {
@@ -97,7 +98,7 @@ export const useDashboard = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []); // Add dependency array for useCallback
 
   const refreshDashboard = async () => {
     await fetchDashboardData();
@@ -110,7 +111,7 @@ export const useDashboard = () => {
     const interval = setInterval(fetchDashboardData, 30000);
     
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchDashboardData]); // Add fetchDashboardData as dependency
 
   return {
     dashboardData,

@@ -31,9 +31,20 @@ const Badge: React.FC<BadgeProps> = ({
   
   const classes = `${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`;
 
+  // Handle object children gracefully
+  const renderChildren = () => {
+    if (typeof children === 'object' && children !== null && !React.isValidElement(children)) {
+      if ('label' in children) {
+        return String((children as any).label);
+      }
+      return JSON.stringify(children);
+    }
+    return children;
+  };
+
   return (
     <span className={classes}>
-      {children}
+      {renderChildren()}
     </span>
   );
 };

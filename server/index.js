@@ -13,6 +13,7 @@ require('dotenv').config();
 const documentRoutes = require('./routes/documentRoutes');
 const healthRoutes = require('./routes/healthRoutes');
 const modelRoutes = require('./routes/modelRoutes');
+const alertRoutes = require('./routes/alertRoutes');
 
 // Import middleware
 const { errorHandler } = require('./middleware/errorHandler');
@@ -76,7 +77,17 @@ app.use(helmet({
     },
 }));
 
-// Rate limiting
+// CORS configuration (before rate limiting to allow preflight requests)
+const corsOptions = {
+    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:3000', 'http://localhost:3001'],
+    credentials: true,
+    optionsSuccessStatus: 200,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+};
+app.use(cors(corsOptions));
+
+// Rate limiting (after CORS)
 const limiter = rateLimit({
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
     max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100, // limit each IP to 100 requests per windowMs
@@ -86,16 +97,6 @@ const limiter = rateLimit({
     }
 });
 app.use('/api/', limiter);
-
-// CORS configuration
-const corsOptions = {
-    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:3000', 'http://localhost:3001'],
-    credentials: true,
-    optionsSuccessStatus: 200,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-};
-app.use(cors(corsOptions));
 
 // Compression middleware
 app.use(compression());
@@ -125,7 +126,8 @@ app.get('/', (req, res) => {
         endpoints: {
             health: '/api/health',
             documents: '/api/documents',
-            models: '/api/models'
+            models: '/api/models',
+            alerts: '/api/alerts'
         }
     });
 });
@@ -134,6 +136,7 @@ app.get('/', (req, res) => {
 app.use('/api/health', healthRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/models', modelRoutes);
+app.use('/api/alerts', alertRoutes);
 
 // Error handling middleware
 app.use(notFound);

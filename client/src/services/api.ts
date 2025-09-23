@@ -211,6 +211,33 @@ export const dashboardService = {
   },
 };
 
+// Alert service
+export const alertService = {
+  // Get all alerts
+  getAlerts: async () => {
+    const response = await api.get('/api/alerts');
+    return response.data;
+  },
+
+  // Get alert statistics
+  getAlertStats: async () => {
+    const response = await api.get('/api/alerts/stats');
+    return response.data;
+  },
+
+  // Resolve an alert
+  resolveAlert: async (alertId: string) => {
+    const response = await api.post(`/api/alerts/${alertId}/resolve`);
+    return response.data;
+  },
+
+  // Dismiss an alert
+  dismissAlert: async (alertId: string) => {
+    const response = await api.post(`/api/alerts/${alertId}/dismiss`);
+    return response.data;
+  },
+};
+
 // Auth service (updated for our backend)
 export const authService = {
   login: async (credentials: { email: string; password: string }) => {

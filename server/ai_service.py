@@ -6,6 +6,7 @@ Provides a simple Flask API wrapper around the existing AI models
 import os
 import sys
 import json
+import re
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import logging
@@ -20,6 +21,45 @@ except ImportError as e:
     print(f"Error importing AI models: {e}")
     print("Make sure the Python AI service dependencies are installed")
     sys.exit(1)
+
+def extract_key_metrics(text):
+    """Extract key metrics from document text"""
+    if not text:
+        return {
+            'numbersFound': 0,
+            'percentagesFound': 0,
+            'currencyAmounts': 0,
+            'sampleNumbers': [],
+            'samplePercentages': [],
+            'sampleCurrencies': []
+        }
+    
+    # Regular expressions for different types of metrics
+    number_pattern = r'\b\d{1,3}(?:,\d{3})*(?:\.\d+)?\b'
+    percentage_pattern = r'\b\d+(?:\.\d+)?%\b'
+    currency_pattern = r'[$₹€£¥]\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?|(?:\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:USD|INR|EUR|GBP|JPY|dollars?|rupees?))'
+    
+    # Find all matches
+    numbers = re.findall(number_pattern, text)
+    percentages = re.findall(percentage_pattern, text)
+    currencies = re.findall(currency_pattern, text, re.IGNORECASE)
+    
+    # Filter out years and other non-metric numbers
+    filtered_numbers = []
+    for num in numbers:
+        num_value = float(num.replace(',', ''))
+        # Exclude years (1900-2100) and very small numbers unless they're decimals
+        if not (1900 <= num_value <= 2100) and (num_value >= 1 or '.' in num):
+            filtered_numbers.append(num)
+    
+    return {
+        'numbersFound': len(filtered_numbers),
+        'percentagesFound': len(percentages),
+        'currencyAmounts': len(currencies),
+        'sampleNumbers': filtered_numbers[:5],  # First 5 examples
+        'samplePercentages': percentages[:5],
+        'sampleCurrencies': currencies[:5]
+    }
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -148,12 +188,23 @@ def process_document():
             result = processor.process_document(temp_path)
             
             if result.success:
+                # Extract key metrics from the text
+                key_metrics = extract_key_metrics(result.extracted_text)
+                
                 # Convert the result to a JSON-serializable format
                 response_data = {
                     'extracted_text': result.extracted_text,
                     'summary': result.summary,
                     'document_type': result.document_type.value if result.document_type else 'unknown',
-                    'metadata': result.metadata or {}
+                    'metadata': {
+                        **(result.metadata or {}),
+                        'content_analysis': {
+                            'entities': getattr(result, 'entities', []),
+                            'sentiment': getattr(result, 'sentiment', {'label': 'neutral', 'score': 0.0}),
+                            'document_category': getattr(result, 'document_category', {'label': 'administrative document'}),
+                            'key_metrics': key_metrics
+                        }
+                    }
                 }
                 
                 logger.info(f"Document processing completed successfully")

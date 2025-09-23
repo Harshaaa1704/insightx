@@ -5,6 +5,7 @@ import Badge from '../components/Badge';
 import Button from '../components/Button';
 import LoadingSpinner from '../components/LoadingSpinner';
 import useDashboard from '../hooks/useDashboard';
+import { useRealTime } from '../contexts/RealTimeContext';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'react-hot-toast';
 
@@ -44,6 +45,21 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color = 'blue',
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { dashboardData, isLoading, error, refreshDashboard } = useDashboard();
+  const { subscribeToDocumentUpdates } = useRealTime();
+
+  // Subscribe to real-time document updates to refresh dashboard
+  React.useEffect(() => {
+    const unsubscribe = subscribeToDocumentUpdates((update) => {
+      // Refresh dashboard when documents are completed, failed, or deleted
+      if (update.status === 'completed' || update.status === 'failed') {
+        setTimeout(() => {
+          refreshDashboard();
+        }, 1000); // Small delay to ensure backend is updated
+      }
+    });
+
+    return unsubscribe;
+  }, [subscribeToDocumentUpdates, refreshDashboard]);
 
   const handleUploadClick = () => {
     navigate('/documents');

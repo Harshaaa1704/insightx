@@ -4,16 +4,19 @@ import Button from '../components/Button';
 import FileUpload from '../components/FileUpload';
 import Badge from '../components/Badge';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ErrorBoundary from '../components/ErrorBoundary';
 import { DocumentViewerModal } from '../components/DocumentViewerModal';
 import { SummaryViewerModal } from '../components/SummaryViewerModal';
 import useDocuments from '../hooks/useDocuments';
 import { useRealTime } from '../contexts/RealTimeContext';
+import { documentService } from '../services/api';
 import { formatFileSize, formatRelativeTime } from '../utils/helpers';
 import { UPLOAD_SETTINGS } from '../utils/constants';
+import { sanitizeDocument, logDocumentValidation } from '../utils/documentValidation';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'react-hot-toast';
 import { Document } from '../types';
-import { FileText, Eye, Trash2, Play, Download, Wifi, WifiOff } from 'lucide-react';
+import { FileText, Eye, Trash2, Play, Wifi, WifiOff } from 'lucide-react';
 
 const Documents: React.FC = () => {
   const [files, setFiles] = useState<File[]>([]);
@@ -23,6 +26,7 @@ const Documents: React.FC = () => {
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(null);
   const [isDocumentViewerOpen, setIsDocumentViewerOpen] = useState(false);
   const [isSummaryViewerOpen, setIsSummaryViewerOpen] = useState(false);
+  const [isLoadingDocument, setIsLoadingDocument] = useState(false);
   const [documentUpdates, setDocumentUpdates] = useState<Map<string, Partial<Document>>>(new Map());
   
   const { 
@@ -41,26 +45,39 @@ const Documents: React.FC = () => {
   // Subscribe to real-time document updates
   useEffect(() => {
     const unsubscribe = subscribeToDocumentUpdates((update) => {
-      setDocumentUpdates(prev => {
-        const newUpdates = new Map(prev);
-        const existing = newUpdates.get(update.documentId) || {};
-        newUpdates.set(update.documentId, {
-          ...existing,
-          processingStatus: update.status,
-          summary: update.summary,
-          qualityScore: update.qualityScore,
+      // Use a timeout to avoid setState during render
+      setTimeout(() => {
+        setDocumentUpdates(prev => {
+          const newUpdates = new Map(prev);
+          const existing = newUpdates.get(update.documentId) || {};
+          
+          // Only update if there are actual changes
+          const hasChanges = 
+            existing.processingStatus !== update.status ||
+            existing.summary !== update.summary ||
+            existing.qualityScore !== update.qualityScore;
+            
+          if (hasChanges) {
+            newUpdates.set(update.documentId, {
+              ...existing,
+              ...(update.status && { processingStatus: update.status }),
+              ...(update.summary && { summary: update.summary }),
+              ...(update.qualityScore && { qualityScore: update.qualityScore }),
+            });
+            
+            // Show toast notifications for status changes
+            if (update.status === 'completed') {
+              toast.success(`Document processing completed${update.qualityScore ? ` (Quality: ${update.qualityScore.toFixed(1)}%)` : ''}`);
+            } else if (update.status === 'failed') {
+              toast.error('Document processing failed');
+            } else if (update.status === 'processing') {
+              toast.loading('Document processing started...', { duration: 2000 });
+            }
+          }
+          
+          return newUpdates;
         });
-        return newUpdates;
-      });
-
-      // Show toast notifications for status changes
-      if (update.status === 'completed') {
-        toast.success(`Document processing completed${update.qualityScore ? ` (Quality: ${update.qualityScore.toFixed(1)}%)` : ''}`);
-      } else if (update.status === 'failed') {
-        toast.error('Document processing failed');
-      } else if (update.status === 'processing') {
-        toast.loading('Document processing started...', { duration: 2000 });
-      }
+      }, 0);
     });
 
     return unsubscribe;
@@ -113,22 +130,104 @@ const Documents: React.FC = () => {
     }
   };
 
-  const handleViewDocument = (document: Document) => {
-    setSelectedDocument(document);
-    setIsDocumentViewerOpen(true);
-  };
-
-  const handleViewSummary = (document: Document) => {
-    setSelectedDocument(document);
-    setIsSummaryViewerOpen(true);
-  };
-
-  const handleDownloadDocument = (document: Document) => {
-    if (document.fileUrl) {
-      window.open(document.fileUrl, '_blank');
-    } else {
-      toast.error('File download not available');
+  const handleViewDocument = async (document: Document) => {
+    setIsLoadingDocument(true);
+    try {
+      console.log('Loading document for viewing:', document.id);
+      logDocumentValidation(document, 'Initial document');
+      
+      // Get the latest document data to ensure we have current content
+      const response = await documentService.getDocumentById(document.id);
+      if (response.success && response.data) {
+        console.log('Fetched fresh document data:', response.data);
+        logDocumentValidation(response.data, 'Fresh document data');
+        
+        const sanitizedDocument = sanitizeDocument(response.data);
+        if (sanitizedDocument) {
+          setSelectedDocument(sanitizedDocument);
+          setIsDocumentViewerOpen(true);
+        } else {
+          toast.error('Invalid document data received');
+        }
+      } else {
+        console.log('Using fallback document data');
+        const sanitizedDocument = sanitizeDocument(document);
+        if (sanitizedDocument) {
+          setSelectedDocument(sanitizedDocument);
+          setIsDocumentViewerOpen(true);
+        } else {
+          toast.error('Invalid document data');
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching document details:', error);
+      // Fallback to current document data
+      const sanitizedDocument = sanitizeDocument(document);
+      if (sanitizedDocument) {
+        setSelectedDocument(sanitizedDocument);
+        setIsDocumentViewerOpen(true);
+      } else {
+        toast.error('Unable to load document data');
+      }
+    } finally {
+      setIsLoadingDocument(false);
     }
+  };
+
+  const handleViewSummary = async (document: Document) => {
+    setIsLoadingDocument(true);
+    try {
+      console.log('Loading document for summary viewing:', document.id);
+      logDocumentValidation(document, 'Initial document for summary');
+      
+      // Get the latest document data to ensure we have current summary
+      const response = await documentService.getDocumentById(document.id);
+      if (response.success && response.data) {
+        console.log('Fetched fresh document data for summary:', response.data);
+        logDocumentValidation(response.data, 'Fresh document data for summary');
+        
+        const sanitizedDocument = sanitizeDocument(response.data);
+        if (sanitizedDocument) {
+          setSelectedDocument(sanitizedDocument);
+          setIsSummaryViewerOpen(true);
+        } else {
+          toast.error('Invalid document data received');
+        }
+      } else {
+        console.log('Using fallback document data for summary');
+        const sanitizedDocument = sanitizeDocument(document);
+        if (sanitizedDocument) {
+          setSelectedDocument(sanitizedDocument);
+          setIsSummaryViewerOpen(true);
+        } else {
+          toast.error('Invalid document data');
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching document details for summary:', error);
+      // Fallback to current document data
+      const sanitizedDocument = sanitizeDocument(document);
+      if (sanitizedDocument) {
+        setSelectedDocument(sanitizedDocument);
+        setIsSummaryViewerOpen(true);
+      } else {
+        toast.error('Unable to load summary data');
+      }
+    } finally {
+      setIsLoadingDocument(false);
+    }
+  };
+
+  const handleCloseDocumentViewer = () => {
+    setIsDocumentViewerOpen(false);
+    // Clear selected document after a brief delay to prevent flickering
+    setTimeout(() => setSelectedDocument(null), 150);
+  };
+
+  const handleCloseSummaryViewer = () => {
+    setIsSummaryViewerOpen(false);
+    // Clear selected document after a brief delay to prevent flickering
+    setTimeout(() => setSelectedDocument(null), 150);
   };
 
   const handleProcess = async (documentId: string) => {
@@ -182,42 +281,43 @@ const Documents: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Documents</h1>
-          <p className="text-gray-600">Upload and manage your documents</p>
-        </div>
-        <div className="flex items-center space-x-4">
-          {/* Real-time connection status */}
-          <div className="flex items-center space-x-2 text-sm">
-            {connectionStatus === 'open' ? (
-              <>
-                <Wifi className="w-4 h-4 text-green-500" />
-                <span className="text-green-600">Live Updates</span>
-              </>
-            ) : connectionStatus === 'connecting' ? (
-              <>
-                <div className="w-4 h-4 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin" />
-                <span className="text-yellow-600">Connecting...</span>
-              </>
-            ) : (
-              <>
-                <WifiOff className="w-4 h-4 text-red-500" />
-                <span className="text-red-600">Offline</span>
-              </>
-            )}
+    <ErrorBoundary>
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Documents</h1>
+            <p className="text-gray-600">Upload and manage your documents</p>
           </div>
-          <Button 
-            variant="secondary" 
-            size="sm" 
-            onClick={handleRefresh}
-            disabled={isLoading}
-          >
-            {isLoading ? <LoadingSpinner size="sm" /> : '🔄'} Refresh
-          </Button>
+          <div className="flex items-center space-x-4">
+            {/* Real-time connection status */}
+            <div className="flex items-center space-x-2 text-sm">
+              {connectionStatus === 'open' ? (
+                <>
+                  <Wifi className="w-4 h-4 text-green-500" />
+                  <span className="text-green-600">Live Updates</span>
+                </>
+              ) : connectionStatus === 'connecting' ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin" />
+                  <span className="text-yellow-600">Connecting...</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-4 h-4 text-red-500" />
+                  <span className="text-red-600">Offline</span>
+                </>
+              )}
+            </div>
+            <Button 
+              variant="secondary" 
+              size="sm" 
+              onClick={handleRefresh}
+              disabled={isLoading}
+            >
+              {isLoading ? <LoadingSpinner size="sm" /> : '🔄'} Refresh
+            </Button>
+          </div>
         </div>
-      </div>
 
       {/* Upload Area */}
       <Card>
@@ -391,6 +491,8 @@ const Documents: React.FC = () => {
                           variant="secondary" 
                           size="sm"
                           onClick={() => handleViewSummary(doc)}
+                          loading={isLoadingDocument}
+                          disabled={isLoadingDocument}
                           className="flex items-center space-x-1"
                         >
                           <FileText className="w-3 h-3" />
@@ -402,23 +504,15 @@ const Documents: React.FC = () => {
                         variant="secondary" 
                         size="sm"
                         onClick={() => handleViewDocument(doc)}
+                        loading={isLoadingDocument}
+                        disabled={isLoadingDocument}
                         className="flex items-center space-x-1"
                       >
                         <Eye className="w-3 h-3" />
                         <span>View</span>
                       </Button>
 
-                      {doc.fileUrl && (
-                        <Button 
-                          variant="secondary" 
-                          size="sm"
-                          onClick={() => handleDownloadDocument(doc)}
-                          className="flex items-center space-x-1"
-                        >
-                          <Download className="w-3 h-3" />
-                          <span>Download</span>
-                        </Button>
-                      )}
+                      
                       
                       <Button 
                         variant="danger" 
@@ -470,29 +564,24 @@ const Documents: React.FC = () => {
       )}
 
       {/* Document Viewer Modal */}
-      {selectedDocument && (
+      {selectedDocument && !isLoadingDocument && (
         <DocumentViewerModal
           document={selectedDocument}
           isOpen={isDocumentViewerOpen}
-          onClose={() => {
-            setIsDocumentViewerOpen(false);
-            setSelectedDocument(null);
-          }}
+          onClose={handleCloseDocumentViewer}
         />
       )}
 
       {/* Summary Viewer Modal */}
-      {selectedDocument && (
+      {selectedDocument && !isLoadingDocument && (
         <SummaryViewerModal
           document={selectedDocument}
           isOpen={isSummaryViewerOpen}
-          onClose={() => {
-            setIsSummaryViewerOpen(false);
-            setSelectedDocument(null);
-          }}
+          onClose={handleCloseSummaryViewer}
         />
       )}
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 };
 

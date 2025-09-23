@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Download, FileText, Star, Clock, User, Calendar } from 'lucide-react';
 import { Document } from '../types';
+import { safeString, safeEntityText, safeEntityLabel, safeSentimentData } from '../utils/safeRender';
 
 interface DocumentViewerModalProps {
   document: Document;
@@ -14,6 +15,20 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'content' | 'summary' | 'analysis'>('content');
+
+  // Add debugging to see what data we're getting
+  React.useEffect(() => {
+    if (isOpen && document) {
+      console.log('DocumentViewerModal opened with document:', {
+        id: document.id,
+        filename: document.filename,
+        entities: document.entities,
+        sentiment: document.sentiment,
+        extractedText: document.extractedText ? 'present' : 'missing',
+        summary: document.summary ? 'present' : 'missing'
+      });
+    }
+  }, [isOpen, document]);
 
   if (!isOpen) return null;
 
@@ -126,7 +141,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             )}
             {document.documentCategory && (
               <div className="text-sm text-gray-600">
-                Category: {document.documentCategory}
+                Category: {typeof document.documentCategory === 'object' && document.documentCategory !== null && 'label' in document.documentCategory
+                  ? (document.documentCategory as any).label 
+                  : safeString(document.documentCategory)}
               </div>
             )}
           </div>
@@ -235,15 +252,23 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-3">Named Entities</h3>
                   <div className="flex flex-wrap gap-2">
-                    {document.entities.map((entity, index) => (
-                      <span
-                        key={index}
-                        className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                        title={`Confidence: ${(entity.confidence * 100).toFixed(1)}%`}
-                      >
-                        {entity.text} ({entity.label})
-                      </span>
-                    ))}
+                    {document.entities.map((entity, index) => {
+                      const entityText = safeEntityText(entity);
+                      const entityLabel = safeEntityLabel(entity);
+                      const entityConfidence = typeof entity === 'object' && entity !== null && typeof entity.confidence === 'number'
+                        ? entity.confidence
+                        : 0;
+
+                      return (
+                        <span
+                          key={index}
+                          className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
+                          title={`Confidence: ${(entityConfidence * 100).toFixed(1)}%`}
+                        >
+                          {entityText} {entityLabel && `(${entityLabel})`}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -254,16 +279,31 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                   <h3 className="text-lg font-semibold text-gray-900 mb-3">Sentiment Analysis</h3>
                   <div className="bg-gray-50 rounded-lg p-4">
                     <div className="flex items-center space-x-4">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-                        document.sentiment.label === 'POSITIVE' ? 'bg-green-100 text-green-800' :
-                        document.sentiment.label === 'NEGATIVE' ? 'bg-red-100 text-red-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
-                        {document.sentiment.label}
-                      </span>
-                      <span className="text-sm text-gray-600">
-                        Confidence: {(document.sentiment.score * 100).toFixed(1)}%
-                      </span>
+                      {(() => {
+                        const { label: sentimentLabel, score: sentimentScore } = safeSentimentData(document.sentiment);
+
+                        return (
+                          <>
+                            <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                              sentimentLabel.toUpperCase() === 'POSITIVE' ? 'bg-green-100 text-green-800' :
+                              sentimentLabel.toUpperCase() === 'NEGATIVE' ? 'bg-red-100 text-red-800' :
+                              'bg-gray-100 text-gray-800'
+                            }`}>
+                              {sentimentLabel}
+                            </span>
+                            {sentimentScore > 0 && (
+                              <span className="text-sm text-gray-600">
+                                Confidence: {(sentimentScore * 100).toFixed(1)}%
+                              </span>
+                            )}
+                            {sentimentScore === 0 && (
+                              <span className="text-sm text-gray-500">
+                                (No confidence score available)
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -274,31 +314,47 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-3">Key Metrics</h3>
                   <div className="bg-gray-50 rounded-lg p-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div>
-                        <span className="text-sm text-gray-600">Numbers Found:</span>
-                        <span className="ml-2 font-medium">{document.keyMetrics.numbersFound}</span>
-                      </div>
-                      <div>
-                        <span className="text-sm text-gray-600">Percentages:</span>
-                        <span className="ml-2 font-medium">{document.keyMetrics.percentagesFound}</span>
-                      </div>
-                      <div>
-                        <span className="text-sm text-gray-600">Currency Amounts:</span>
-                        <span className="ml-2 font-medium">{document.keyMetrics.currencyAmounts}</span>
-                      </div>
-                    </div>
-                    
-                    {document.keyMetrics.sampleNumbers.length > 0 && (
-                      <div className="mt-4">
-                        <span className="text-sm text-gray-600">Sample Numbers:</span>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {document.keyMetrics.sampleNumbers.slice(0, 5).map((num, index) => (
-                            <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">
-                              {num}
-                            </span>
-                          ))}
+                    {/* Check if any metrics were found */}
+                    {(document.keyMetrics.numbersFound > 0 || 
+                      document.keyMetrics.percentagesFound > 0 || 
+                      document.keyMetrics.currencyAmounts > 0) ? (
+                      <>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div>
+                            <span className="text-sm text-gray-600">Numbers Found:</span>
+                            <span className="ml-2 font-medium">{document.keyMetrics.numbersFound}</span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-600">Percentages:</span>
+                            <span className="ml-2 font-medium">{document.keyMetrics.percentagesFound}</span>
+                          </div>
+                          <div>
+                            <span className="text-sm text-gray-600">Currency Amounts:</span>
+                            <span className="ml-2 font-medium">{document.keyMetrics.currencyAmounts}</span>
+                          </div>
                         </div>
+                        
+                        {document.keyMetrics.sampleNumbers && document.keyMetrics.sampleNumbers.length > 0 && (
+                          <div className="mt-4">
+                            <span className="text-sm text-gray-600">Sample Numbers:</span>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {document.keyMetrics.sampleNumbers.slice(0, 5).map((num, index) => (
+                                <span key={index} className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">
+                                  {num}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="text-center py-4">
+                        <p className="text-gray-500 text-sm">
+                          No quantitative metrics (numbers, percentages, or currency amounts) were detected in this document.
+                        </p>
+                        <p className="text-gray-400 text-xs mt-1">
+                          This may be normal for text-heavy documents without financial or statistical data.
+                        </p>
                       </div>
                     )}
                   </div>

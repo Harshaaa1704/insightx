@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, FileText, User, Calendar, Clock, Star } from 'lucide-react';
 import { Document } from '../types';
+import { safeString } from '../utils/safeRender';
 
 interface SummaryViewerModalProps {
   document: Document;
@@ -13,6 +14,18 @@ export const SummaryViewerModal: React.FC<SummaryViewerModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  // Add debugging to see what data we're getting
+  React.useEffect(() => {
+    if (isOpen && document) {
+      console.log('SummaryViewerModal opened with document:', {
+        id: document.id,
+        filename: document.filename,
+        summary: document.summary ? 'present' : 'missing',
+        metadata: document.metadata ? 'present' : 'missing'
+      });
+    }
+  }, [isOpen, document]);
+
   if (!isOpen) return null;
 
   const formatFileSize = (bytes: number): string => {

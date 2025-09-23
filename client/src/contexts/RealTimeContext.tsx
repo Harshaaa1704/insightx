@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, ReactNode, useRef, useCallback } from 'react';
 import { websocketService, WebSocketMessage } from '../services/websocket';
 import { Document } from '../types';
 
@@ -26,8 +26,8 @@ interface RealTimeProviderProps {
 
 export const RealTimeProvider: React.FC<RealTimeProviderProps> = ({ children }) => {
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'open' | 'closed'>('connecting');
-  const [documentCallbacks, setDocumentCallbacks] = useState<Map<string, Set<(update: DocumentUpdate) => void>>>(new Map());
-  const [generalCallbacks, setGeneralCallbacks] = useState<Set<(update: DocumentUpdate) => void>>(new Set());
+  const documentCallbacksRef = useRef<Map<string, Set<(update: DocumentUpdate) => void>>>(new Map());
+  const generalCallbacksRef = useRef<Set<(update: DocumentUpdate) => void>>(new Set());
 
   useEffect(() => {
     // Monitor connection status
@@ -38,6 +38,12 @@ export const RealTimeProvider: React.FC<RealTimeProviderProps> = ({ children }) 
     const interval = setInterval(checkConnection, 1000);
     checkConnection(); // Initial check
 
+    return () => {
+      clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
     // Subscribe to WebSocket messages
     const unsubscribe = websocketService.subscribe((message: WebSocketMessage) => {
       if (message.type === 'document_status_update' || message.type === 'processing_progress') {
@@ -52,61 +58,44 @@ export const RealTimeProvider: React.FC<RealTimeProviderProps> = ({ children }) 
         };
 
         // Notify document-specific callbacks
-        const docCallbacks = documentCallbacks.get(message.data.documentId);
+        const docCallbacks = documentCallbacksRef.current.get(message.data.documentId);
         if (docCallbacks) {
           docCallbacks.forEach(callback => callback(update));
         }
 
         // Notify general callbacks
-        generalCallbacks.forEach(callback => callback(update));
+        generalCallbacksRef.current.forEach(callback => callback(update));
       }
     });
 
-    return () => {
-      clearInterval(interval);
-      unsubscribe();
-    };
-  }, [documentCallbacks, generalCallbacks]);
+    return unsubscribe;
+  }, []);
 
-  const subscribeToDocument = (documentId: string, callback: (update: DocumentUpdate) => void) => {
-    setDocumentCallbacks(prev => {
-      const newMap = new Map(prev);
-      const callbacks = newMap.get(documentId) || new Set();
-      callbacks.add(callback);
-      newMap.set(documentId, callbacks);
-      return newMap;
-    });
+  const subscribeToDocument = useCallback((documentId: string, callback: (update: DocumentUpdate) => void) => {
+    const callbacks = documentCallbacksRef.current.get(documentId) || new Set();
+    callbacks.add(callback);
+    documentCallbacksRef.current.set(documentId, callbacks);
 
     // Return unsubscribe function
     return () => {
-      setDocumentCallbacks(prev => {
-        const newMap = new Map(prev);
-        const callbacks = newMap.get(documentId);
-        if (callbacks) {
-          callbacks.delete(callback);
-          if (callbacks.size === 0) {
-            newMap.delete(documentId);
-          } else {
-            newMap.set(documentId, callbacks);
-          }
+      const callbacks = documentCallbacksRef.current.get(documentId);
+      if (callbacks) {
+        callbacks.delete(callback);
+        if (callbacks.size === 0) {
+          documentCallbacksRef.current.delete(documentId);
         }
-        return newMap;
-      });
+      }
     };
-  };
+  }, []);
 
-  const subscribeToDocumentUpdates = (callback: (update: DocumentUpdate) => void) => {
-    setGeneralCallbacks(prev => new Set(prev).add(callback));
+  const subscribeToDocumentUpdates = useCallback((callback: (update: DocumentUpdate) => void) => {
+    generalCallbacksRef.current.add(callback);
 
     // Return unsubscribe function
     return () => {
-      setGeneralCallbacks(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(callback);
-        return newSet;
-      });
+      generalCallbacksRef.current.delete(callback);
     };
-  };
+  }, []);
 
   const value: RealTimeContextType = {
     connectionStatus,
