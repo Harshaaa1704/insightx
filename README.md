@@ -11,9 +11,9 @@ InsightX is an AI-powered document processing and analysis system designed for K
 
 ```
 InsightX/
-├── backend/           # FastAPI Python backend
+├── backend/           # RestAPI Python backend
 ├── frontend/          # React.js TypeScript frontend  
-├── infrastructure/    # Docker, Kubernetes, GCP configs
+├── infrastructure/    #  GCP configs
 └── docs/             # Documentation
 ```
 
