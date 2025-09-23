@@ -40,7 +40,14 @@ const Dashboard: React.FC = () => {
     recentSearches: 0,
   };
 
-  const recentActivity = [
+  const recentActivity: Array<{
+    id: string;
+    type: 'upload' | 'analysis' | 'insight';
+    title: string;
+    time: string;
+    status: 'pending' | 'completed' | 'failed';
+    icon: string;
+  }> = [
     // Mock empty array
   ];
 
@@ -125,7 +132,7 @@ const Dashboard: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                {recentActivity.map((activity: any, index) => (
+                {recentActivity.map((activity, index) => (
                   <div key={index} className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
                     <div className="text-xl">{activity.icon}</div>
                     <div className="flex-1">

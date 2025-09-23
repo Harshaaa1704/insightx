@@ -1,4 +1,4 @@
 export { useAuth } from './useAuth';
-export { useLocalStorage } from './useLocalStorage';
-export { useDebounce } from './useDebounce';
-export { useApi } from './useApi';
+export { default as useLocalStorage } from './useLocalStorage';
+export { default as useDebounce } from './useDebounce';
+export { default as useApi } from './useApi';
